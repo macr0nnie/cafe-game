@@ -10,11 +10,14 @@ public class DrinkRating
     public int Stars;
     public int Tips;
     public string Headline;
+    /// Each graded step, in the order they were done, for the receipt.
+    public List<StepGrade> Steps = new List<StepGrade>();
 
     public bool Exact { get { return Accuracy >= 0.999f; } }
 
     public static DrinkRating Rate(IEnumerable<Ingredient> made, float execution, Recipe ordered,
-                                   float secondsWaited, float parSeconds)
+                                   float secondsWaited, float parSeconds,
+                                   IEnumerable<StepGrade> steps = null)
     {
         var r = new DrinkRating();
         r.Slots = DrinkScore.Compare(DrinkSlots.FromIngredients(made), DrinkSlots.SpecFor(ordered));
@@ -23,6 +26,7 @@ public class DrinkRating
         r.Stars = DrinkScore.Stars(r.Accuracy, execution);
         r.Tips = DrinkScore.Payout(r.Stars, secondsWaited, parSeconds);
         r.Headline = DrinkScore.Headline(r.Slots, execution);
+        if (steps != null) r.Steps.AddRange(steps);
         return r;
     }
 
@@ -30,6 +34,27 @@ public class DrinkRating
     public string Reaction()
     {
         string mood = Stars >= 5 ? "Perfect!" : Stars == 4 ? "Lovely!" : Stars == 3 ? "Pretty good" : "Hmm, okay";
-        return mood + "\n" + Stars + " / 5 stars\n" + Headline;
+        string text = mood + "\n" + Stars + " / 5 stars\n" + Headline;
+        string step = StandoutStep();
+        return step == null ? text : text + "\n" + step;
+    }
+
+    /// The step worth mentioning: the roughest one if any was rough, else the best one.
+    public string StandoutStep()
+    {
+        if (Steps.Count == 0) return null;
+        var pick = Steps[0];
+        foreach (var s in Steps) if (s.Quality < pick.Quality) pick = s;
+        if (pick.Quality >= 0.95f)
+            foreach (var s in Steps) if (!string.IsNullOrEmpty(s.Note)) { pick = s; break; }
+        return pick.Line;
+    }
+
+    /// Every graded step, one per line.
+    public string Receipt()
+    {
+        var lines = new List<string>();
+        foreach (var s in Steps) lines.Add(s.Line);
+        return string.Join("\n", lines.ToArray());
     }
 }

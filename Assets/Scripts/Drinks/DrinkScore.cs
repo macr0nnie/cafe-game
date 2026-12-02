@@ -11,6 +11,30 @@ public struct SlotResult
     public bool Checked;     // false when the order did not care about this slot
 }
 
+/// One step of making the drink, graded on its own so the player can see what to improve.
+/// Quality 0..1; the note says what happened in words ("golden crema", "a little under the line").
+public struct StepGrade
+{
+    public string Step;
+    public float Quality;
+    public string Note;
+
+    public StepGrade(string step, float quality, string note)
+    {
+        Step = step;
+        Quality = Mathf.Clamp01(quality);
+        Note = note;
+    }
+
+    public string Words { get { return Quality >= 0.95f ? "spot on" : Quality >= 0.75f ? "good" : "a bit rough"; } }
+
+    /// "Shot: golden crema (spot on)". Words, never colour alone.
+    public string Line
+    {
+        get { return Step + ": " + (string.IsNullOrEmpty(Note) ? Words : Note + " (" + Words + ")"); }
+    }
+}
+
 /// Scores a build against a spec on two independent axes:
 ///   accuracy  - did you make the right drink
 ///   execution - did you make it well

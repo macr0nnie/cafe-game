@@ -75,8 +75,46 @@ public static class Ingredients
             case Ingredient.Chocolate:    return 0.16f;
             case Ingredient.BobaPearls:   return 0.18f;
             case Ingredient.WhippedCream: return 0.12f;
-            default:                      return 0.08f;   // syrups
+            default:                      return 0.05f;   // one pump of syrup
         }
+    }
+
+    public static bool IsSyrup(Ingredient i)
+    {
+        return i == Ingredient.VanillaSyrup || i == Ingredient.CaramelSyrup
+            || i == Ingredient.StrawberrySyrup || i == Ingredient.TaroSyrup;
+    }
+
+    /// How a step's result looks in the glass. `look` is 0 for a clean step, below 0 for
+    /// under-done (paler, thinner) and above 0 for over-done (darker), up to 1 either way.
+    public static Color Shade(Color c, float look)
+    {
+        look = Mathf.Clamp(look, -1f, 1f);
+        if (Mathf.Abs(look) < 0.001f) return c;
+        float h, s, v;
+        Color.RGBToHSV(c, out h, out s, out v);
+        if (look < 0f) { s *= 1f + 0.6f * look; v = Mathf.Min(1f, v - 0.3f * look); }
+        else           { s *= 1f - 0.2f * look; v *= 1f - 0.35f * look; }
+        var o = Color.HSVToRGB(h, s, v);
+        o.a = c.a;
+        return o;
+    }
+
+    /// The slip lines for a list of steps, repeats grouped: "2 pumps caramel", "2x espresso shot".
+    public static List<string> TicketLines(IList<Ingredient> steps)
+    {
+        var lines = new List<string>();
+        var seen = new List<Ingredient>();
+        foreach (var i in steps)
+        {
+            if (seen.Contains(i)) continue;
+            seen.Add(i);
+            int n = 0;
+            foreach (var j in steps) if (j == i) n++;
+            if (IsSyrup(i)) lines.Add(n + (n == 1 ? " pump " : " pumps ") + Label(i));
+            else lines.Add(n > 1 ? n + "x " + Label(i) : Label(i));
+        }
+        return lines;
     }
 
     static Color Hex(string h)
@@ -165,9 +203,23 @@ public static class RecipeBook
             Ingredient.Chocolate, Ingredient.SteamedMilk, Ingredient.WhippedCream),
     };
 
+    /// A random order. Flavoured drinks ask for 1 to 3 pumps, so the player counts them out by hand.
     public static Recipe Random()
     {
-        return All[UnityEngine.Random.Range(0, All.Length)];
+        var r = All[UnityEngine.Random.Range(0, All.Length)];
+        float roll = UnityEngine.Random.value;
+        return WithPumps(r, roll < 0.5f ? 1 : roll < 0.85f ? 2 : 3);
+    }
+
+    /// The same drink with its syrup pumped `pumps` times. Drinks without syrup come back as they are.
+    public static Recipe WithPumps(Recipe r, int pumps)
+    {
+        if (r == null || pumps <= 1) return r;
+        int at = System.Array.FindIndex(r.Steps, Ingredients.IsSyrup);
+        if (at < 0) return r;
+        var steps = new List<Ingredient>(r.Steps);
+        for (int k = 1; k < pumps; k++) steps.Insert(at, r.Steps[at]);
+        return new Recipe(r.Name, r.Iced, r.Hint, steps.ToArray());
     }
 
     public static Recipe ByName(string n)

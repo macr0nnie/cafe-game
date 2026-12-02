@@ -26,7 +26,9 @@ public class CupContents : MonoBehaviour
 
     // Poured amount per entry in Added, so a short pour looks short.
     readonly List<float> _amounts = new List<float>();
-    readonly List<float> _quality = new List<float>();
+    readonly List<StepGrade> _steps = new List<StepGrade>();
+    // How each entry in Added looks: 0 clean, below 0 under-done, above 0 over-done.
+    readonly List<float> _looks = new List<float>();
     readonly List<Renderer> _layers = new List<Renderer>();
 
     bool _pouring;
@@ -87,6 +89,8 @@ public class CupContents : MonoBehaviour
         return Mathf.Clamp01(f);
     }
 
+    public const int MaxPumps = 4;
+
     public static bool IsLiquid(Ingredient i)
     {
         return i != Ingredient.Ice && i != Ingredient.BobaPearls && i != Ingredient.WhippedCream;
@@ -94,9 +98,9 @@ public class CupContents : MonoBehaviour
 
     public bool CanAdd(Ingredient i)
     {
-        // Shots can be doubled; nothing else repeats.
-        if (i != Ingredient.EspressoShot && Added.Contains(i)) return false;
-        if (i == Ingredient.EspressoShot && CountOf(i) >= 2) return false;
+        // Shots can be doubled and syrup pumped a few times; nothing else repeats.
+        int max = i == Ingredient.EspressoShot ? 2 : Ingredients.IsSyrup(i) ? MaxPumps : 1;
+        if (CountOf(i) >= max) return false;
         return Fill + Ingredients.Volume(i) <= 1.02f;
     }
 
@@ -113,6 +117,7 @@ public class CupContents : MonoBehaviour
     {
         Added.Add(i);
         _amounts.Add(Mathf.Max(0f, amount));
+        _looks.Add(0f);
         Refresh();
     }
 
@@ -176,17 +181,43 @@ public class CupContents : MonoBehaviour
 
     // ---------------------------------------------------------------- quality
 
-    public void RecordQuality(float q) { _quality.Add(Mathf.Clamp01(q)); }
+    /// What a slip in the build order (syrup on top, ice last) counts as a step grade.
+    public const float OrderSlipQuality = 0.7f;
 
-    /// How well the steps were done, 0..1. A cup with no skill steps counts as clean.
+    /// Grades the step that just went in. `lean` is -1 under-done, +1 over-done, 0 when
+    /// the result shows some other way (a level, a texture); it tints the last layer.
+    public void RecordStep(string step, float quality, string note, int lean = 0)
+    {
+        var g = new StepGrade(step, quality, note);
+        _steps.Add(g);
+        if (lean != 0 && _looks.Count > 0)
+            _looks[_looks.Count - 1] = Mathf.Sign(lean) * (1f - g.Quality);
+        Refresh();
+    }
+
+    /// Every graded step so far, plus one for the build order when it slipped.
+    public List<StepGrade> Steps
+    {
+        get
+        {
+            var l = new List<StepGrade>(_steps);
+            bool slip;
+            string note = Technique(out slip);
+            if (slip) l.Add(new StepGrade("Order", OrderSlipQuality, note));
+            return l;
+        }
+    }
+
+    /// How well the steps were done, 0..1. A cup with no graded steps counts as clean.
     public float Execution
     {
         get
         {
-            if (_quality.Count == 0) return 1f;
+            var steps = Steps;
+            if (steps.Count == 0) return 1f;
             float s = 0f;
-            foreach (var q in _quality) s += q;
-            return s / _quality.Count;
+            foreach (var g in steps) s += g.Quality;
+            return s / steps.Count;
         }
     }
 
@@ -194,7 +225,8 @@ public class CupContents : MonoBehaviour
     {
         Added.Clear();
         _amounts.Clear();
-        _quality.Clear();
+        _steps.Clear();
+        _looks.Clear();
         _pouring = false;
         _shownFill = 0f;
         Refresh();
@@ -279,6 +311,7 @@ public class CupContents : MonoBehaviour
             t.localScale = new Vector3(_layerScale.x * widen, Mathf.Max(0.001f, h * MaxFill), _layerScale.z * widen);
 
             Color c = Ingredients.Colour(ing);
+            if (!live && k < _looks.Count) c = Ingredients.Shade(c, _looks[k]);
             r.GetPropertyBlock(_mpb);
             _mpb.SetColor("_BaseColor", c);
             _mpb.SetColor("_ShadowTint", c * 0.76f);
@@ -318,6 +351,14 @@ public class CupContents : MonoBehaviour
     /// state: a correct drink built in a daft order still counts.
     public string TechniqueNote()
     {
+        bool slip;
+        return Technique(out slip);
+    }
+
+    /// The technique note, and whether it is a slip (true) or praise (false).
+    string Technique(out bool slip)
+    {
+        slip = true;
         int ice = Added.IndexOf(Ingredient.Ice);
         int milk = FirstIndexOfAny(Ingredient.Milk, Ingredient.SteamedMilk, Ingredient.Foam);
         int syrup = FirstIndexOfAny(Ingredient.VanillaSyrup, Ingredient.CaramelSyrup,
@@ -327,6 +368,7 @@ public class CupContents : MonoBehaviour
 
         if (syrup >= 0 && milk >= 0 && syrup > milk) return "syrup after the milk - it will sit on top";
         if (ice >= 0 && milk >= 0 && ice > milk)     return "ice last melts fast, pack it first next time";
+        slip = false;
         if (shot >= 0 && milk >= 0 && shot > milk)   return "shot poured over the milk - nice layering";
         if (ice >= 0 && ice == 0)                    return "ice first, textbook";
         if (syrup >= 0 && syrup == 0)                return "syrup in the bottom, good";

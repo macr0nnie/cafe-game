@@ -157,7 +157,7 @@ public class OrderManager : MonoBehaviour
 
         _served++;
         // Which ticket takes the cup still uses the ingredient match; the rating uses slots.
-        var rating = DrinkRating.Rate(cup.Added, cup.Execution, recipe, waited, ParSeconds);
+        var rating = DrinkRating.Rate(cup.Added, cup.Execution, recipe, waited, ParSeconds, cup.Steps);
         string note = cup.TechniqueNote();
         if (rating.Exact) _perfect++;
         if (CustomersOrder)

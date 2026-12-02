@@ -5,7 +5,7 @@ public enum StationVerb
 {
     Pour,   // hold, the level rises in the glass, let go at the line
     Scoop,  // tap once per scoop, each one lands in the cup
-    Pump,   // one tap, a quick squirt
+    Pump,   // tap once per pump; each press is one squirt, count them out by hand
 }
 
 /// Adds one ingredient to the held cup, played as Pour, Scoop or Pump.
@@ -26,6 +26,8 @@ public class IngredientStation : StationBase
     public float IdleTimeout = 2f;
 
     int _scoops;
+    int _pumps;
+    bool _squirting;
     float _idle;
 
     public override Vector2 Band
@@ -39,6 +41,7 @@ public class IngredientStation : StationBase
         {
             if (Verb == StationVerb.Pour)  return "Hold... let go at the line";
             if (Verb == StationVerb.Scoop) return "Tap E to scoop  (" + _scoops + " / " + Scoops + ")";
+            if (Verb == StationVerb.Pump && _pumps > 0) return "Tap E for another pump  (" + _pumps + " so far)";
             return null;
         }
     }
@@ -62,6 +65,8 @@ public class IngredientStation : StationBase
     {
         base.Begin(hands);
         _scoops = 0;
+        _pumps = 0;
+        _squirting = false;
         _idle = 0f;
         if (hands == null || !hands.HasCup) return;
 
@@ -69,6 +74,17 @@ public class IngredientStation : StationBase
             hands.Cup.ShowTargetLine(hands.Cup.LiquidLevel + Ingredients.Volume(Produces));
         else if (Verb == StationVerb.Scoop)
             Scoop(hands);       // the press that started it is the first scoop
+        else
+            StartSquirt();      // and the first pump
+    }
+
+    void StartSquirt()
+    {
+        _squirting = true;
+        _idle = 0f;
+        Progress = 0f;
+        // Each further pump is a fresh press, so the pump head's press clip plays again.
+        if (_pumps > 0) CafeEvents.RaiseInteractionStarted(this);
     }
 
     void Scoop(PlayerHands hands)
@@ -99,10 +115,22 @@ public class IngredientStation : StationBase
                 if (_scoops >= Scoops || _idle > IdleTimeout) { End(hands, Progress); return true; }
                 return false;
 
-            default: // Pump: a short automatic squirt
-                Progress = Mathf.Min(1f, Progress + dt / Mathf.Max(0.01f, Duration));
-                hands.Cup.SetPour(Produces, vol * Progress);
-                if (Progress >= 1f) { End(hands, 1f); return true; }
+            default: // Pump: each press is one squirt, committed as its own pump
+                if (_squirting)
+                {
+                    Progress = Mathf.Min(1f, Progress + dt / Mathf.Max(0.01f, Duration));
+                    hands.Cup.SetPour(Produces, vol * Progress);
+                    if (Progress < 1f) return false;
+                    hands.Cup.CommitPour();
+                    _pumps++;
+                    _squirting = false;
+                    // Things that only go in once (cream, foam) are done after the first squirt.
+                    if (!hands.Cup.CanAdd(Produces)) { End(hands, 1f); return true; }
+                    return false;
+                }
+                if (pressed) StartSquirt();
+                else _idle += dt;
+                if (_idle > IdleTimeout) { End(hands, 1f); return true; }
                 return false;
         }
     }
@@ -121,19 +149,37 @@ public class IngredientStation : StationBase
                 {
                     cup.CommitPour();
                     var band = Band;
-                    cup.RecordQuality(BandQuality(t01, band));
-                    if (t01 < band.x)      CafeMessage.Show("A little under the line", 2.2f);
-                    else if (t01 <= band.y) CafeMessage.Show("Right on the line", 2.2f);
-                    else                    CafeMessage.Show("Over the line - generous", 2.2f);
+                    string note = t01 < band.x ? "a little under the line"
+                                : t01 <= band.y ? "right on the line" : "over the line, generous";
+                    cup.RecordStep(StepName(), BandQuality(t01, band), note);
+                    CafeMessage.Show(char.ToUpper(note[0]) + note.Substring(1), 2.2f);
                 }
             }
             else if (Verb == StationVerb.Scoop)
             {
-                if (_scoops > 0) cup.CommitPour();
-                if (_scoops > 0 && _scoops < Scoops) CafeMessage.Show("Only " + _scoops + " scoop" + (_scoops == 1 ? "" : "s") + " - it will do");
+                if (_scoops > 0)
+                {
+                    cup.CommitPour();
+                    bool full = _scoops >= Scoops;
+                    string note = full ? "a full measure" : "only " + _scoops + " of " + Scoops + " scoops";
+                    cup.RecordStep(StepName(), ScoopQuality(_scoops, Scoops), note);
+                    if (!full) CafeMessage.Show("Only " + _scoops + " scoop" + (_scoops == 1 ? "" : "s") + " - it will do");
+                }
             }
-            else cup.CommitPour();
+            else if (_squirting) cup.CancelPour();   // walked off mid-squirt: that pump never landed
         }
         base.End(hands, t01);
+    }
+
+    string StepName()
+    {
+        string l = Ingredients.Label(Produces);
+        return char.ToUpper(l[0]) + l.Substring(1);
+    }
+
+    /// A short measure is still a drink, just a thinner one.
+    public static float ScoopQuality(int scoops, int wanted)
+    {
+        return Mathf.Lerp(0.6f, 1f, Mathf.Clamp01((float)scoops / Mathf.Max(1, wanted)));
     }
 }
