@@ -89,7 +89,7 @@ public static class CafeLookdevLighting
 
     static void SetLightModes()
     {
-        foreach (var l in Object.FindObjectsByType<Light>(FindObjectsInactive.Include))
+        foreach (var l in Object.FindObjectsByType<Light>(FindObjectsInactive.Include, FindObjectsSortMode.None))
         {
             if (l.type == LightType.Directional) l.lightmapBakeType = LightmapBakeType.Mixed;
             // No shadows, like the realtime pendants they replace: light passes the shade and

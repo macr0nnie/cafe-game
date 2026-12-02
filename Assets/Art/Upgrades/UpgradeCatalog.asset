@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2c5259457168464782d670b37c106519, type: 3}
+  m_Name: UpgradeCatalog
+  m_EditorClassIdentifier: Cafe::UpgradeCatalog
+  All:
+  - {fileID: 11400000, guid: 28ca873fc143adc4d8668bb6f70a51e3, type: 2}
+  - {fileID: 11400000, guid: 2b9d464e1dd98cb4481817cbb7e0c035, type: 2}
+  - {fileID: 11400000, guid: b96b6ffb2dba5f347a13e9b99381c94c, type: 2}
+  - {fileID: 11400000, guid: 6c0d20845067c2c439a3918cac8badc4, type: 2}
+  - {fileID: 11400000, guid: 7cbf6e32e3a7d624fb4fa559927b864d, type: 2}
+  - {fileID: 11400000, guid: 1f560f03069541b44a6cf65119f32f67, type: 2}
+  - {fileID: 11400000, guid: 5882e134347ac104abccc85f25b0b1df, type: 2}
+  - {fileID: 11400000, guid: 94d6f9525f53c974e858b4492c215b2b, type: 2}

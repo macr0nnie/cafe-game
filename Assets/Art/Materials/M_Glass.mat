@@ -30,6 +30,7 @@ Material:
     m_Ints: []
     m_Floats:
     - _AmbientLift: 0.8
+    - _BakedStrength: 0.6
     - _BandSoftness: 0.03
     - _Bands: 3
     - _DstBlend: 10

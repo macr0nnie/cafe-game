@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e58d265a47a44ae3b38ac9d9b972419d, type: 3}
+  m_Name: grinder_2
+  m_EditorClassIdentifier: Cafe::UpgradeDef
+  Id: grinder_2
+  Title: Electric motor
+  Description: The grinder keeps spinning between taps.
+  Cost: 120
+  Target: 1
+  Ease: 0.4
+  Requires: {fileID: 11400000, guid: 28ca873fc143adc4d8668bb6f70a51e3, type: 2}
