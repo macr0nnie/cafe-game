@@ -11,12 +11,12 @@ using UnityEngine.Rendering;
 /// working drink stations and an order line. Menu: Cafe > 1. Build Cafe Scene
 public static class CafeSceneBuilder
 {
-    const string MatDir    = "Assets/Art/Materials";
+    internal const string MatDir    = "Assets/Art/Materials";
     const string TexDir    = "Assets/Art/Textures";
     const string PrefabDir = "Assets/Art/Prefabs";
     const string SceneDir  = "Assets/Scenes";
     const string ScenePath = SceneDir + "/CozyCafe.unity";
-    const string ShaderName = "Cafe/Toon";
+    internal const string ShaderName = "Cafe/Toon";
 
     // Room, in metres, origin at floor centre.
     const float XMin = -4.0f, XMax = 4.0f;
@@ -81,6 +81,8 @@ public static class CafeSceneBuilder
         BuildOrders(gameplay, player);
         BuildCustomers(gameplay);
         gameplay.gameObject.AddComponent<CafeDay>();
+        // On the counter return, facing the barista side.
+        BuildComputer(gameplay, new Vector3(-2.72f, CounterTopY, CounterZ - 0.50f), 180f);
         BuildAtmosphere(fx);
         BuildLighting(lighting);
 
@@ -104,7 +106,7 @@ public static class CafeSceneBuilder
 
     // ------------------------------------------------------------------ colour
 
-    static Color Hex(string hex)
+    internal static Color Hex(string hex)
     {
         Color c;
         if (!ColorUtility.TryParseHtmlString(hex, out c)) c = Color.magenta;
@@ -128,7 +130,7 @@ public static class CafeSceneBuilder
         { "Ice",        "#E8F4F8" }, { "Boba",       "#4A3A3F" },
     };
 
-    static void BuildMaterials()
+    internal static void BuildMaterials()
     {
         Directory.CreateDirectory(MatDir);
         var shader = Shader.Find(ShaderName);
@@ -179,7 +181,7 @@ public static class CafeSceneBuilder
         AssetDatabase.SaveAssets();
     }
 
-    static Material Mat(string name, Shader shader, Color baseCol, Color shadow,
+    internal static Material Mat(string name, Shader shader, Color baseCol, Color shadow,
                         float bands, float soft, float ambientLift)
     {
         string path = MatDir + "/" + name + ".mat";
@@ -229,7 +231,7 @@ public static class CafeSceneBuilder
         return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
     }
 
-    static Material M(string key)
+    internal static Material M(string key)
     {
         Material m;
         return _mats.TryGetValue(key, out m) ? m : _mats["Cream"];
@@ -238,7 +240,7 @@ public static class CafeSceneBuilder
     // ------------------------------------------------------------------ spawn helpers
 
     /// A mesh from the library, placed in the world.
-    static GameObject Obj(string name, string meshKey, string mat, Vector3 pos,
+    internal static GameObject Obj(string name, string meshKey, string mat, Vector3 pos,
                           Transform parent, Vector3? euler = null, Vector3? scale = null)
     {
         var go = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer));
@@ -536,7 +538,7 @@ public static class CafeSceneBuilder
 
     // ------------------------------------------------------------------ prefabs
 
-    static void MakeCupPrefab()
+    internal static void MakeCupPrefab()
     {
         Directory.CreateDirectory(PrefabDir);
         var go = new GameObject("Cup");
@@ -589,7 +591,7 @@ public static class CafeSceneBuilder
         Object.DestroyImmediate(go);
     }
 
-    static void MakeTicketPrefab()
+    internal static void MakeTicketPrefab()
     {
         Directory.CreateDirectory(PrefabDir);
         var go = new GameObject("OrderTicket");
@@ -835,7 +837,7 @@ public static class CafeSceneBuilder
 
     // ------------------------------------------------------------------ player
 
-    static GameObject BuildPlayer(Transform root)
+    internal static GameObject BuildPlayer(Transform root)
     {
         var p = new GameObject("Player");
         p.transform.SetParent(root, false);
@@ -881,6 +883,17 @@ public static class CafeSceneBuilder
         var hud = p.AddComponent<CafeHUD>();
         hud.Interactor = inter;
 
+        // Drink guide: next step on the HUD, soft outlines on usable things.
+        var guide = p.AddComponent<GuideTracker>();
+        guide.Hands = hands;
+        var glow = p.AddComponent<InteractHighlighter>();
+        glow.Interactor = inter;
+        glow.Guide = guide;
+        glow.HighlightShader = AssetDatabase.LoadAssetAtPath<Shader>("Assets/Art/Shaders/CafeHighlight.shader");
+        var guideHud = p.AddComponent<GuideHUD>();
+        guideHud.Guide = guide;
+        guideHud.Eye = cam;
+
         // UI: open orders down the left, and every menu screen.
         p.AddComponent<OrderBoard>().Hands = hands;
         p.AddComponent<CafeMenus>();
@@ -888,9 +901,29 @@ public static class CafeSceneBuilder
         return p;
     }
 
+    // ------------------------------------------------------------------ shop computer
+
+    /// The shop computer, standing on a counter at pos (its base) with the screen
+    /// facing local +Z turned by yaw. Writes the upgrade assets it sells.
+    internal static GameObject BuildComputer(Transform parent, Vector3 pos, float yaw)
+    {
+        var go = StationRoot("ShopComputer", parent, pos, new Vector3(0f, 0.19f, 0.03f), new Vector3(0.44f, 0.40f, 0.30f));
+        go.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
+        go.GetComponent<BoxCollider>().isTrigger = true;
+
+        Obj("Base",     "PcBase",     "Cream",     new Vector3(0f, 0f, -0.03f),      go.transform);
+        Obj("Stand",    "PcStand",    "Cream",     new Vector3(0f, 0.012f, -0.04f),  go.transform);
+        Obj("Monitor",  "PcMonitor",  "Counter",   new Vector3(0f, 0.25f, -0.02f),   go.transform);
+        Obj("Screen",   "PcScreen",   "Accent",    new Vector3(0f, 0.255f, -0.004f), go.transform);
+        Obj("Keyboard", "PcKeyboard", "WarmWhite", new Vector3(0f, 0f, 0.10f),       go.transform);
+
+        go.AddComponent<UpgradeComputer>().Catalog = CafeUpgradeLibrary.Generate();
+        return go;
+    }
+
     // ------------------------------------------------------------------ orders
 
-    static void BuildOrders(Transform root, GameObject player)
+    internal static void BuildOrders(Transform root, GameObject player)
     {
         var line = New("OrderLine", root);
 
@@ -921,13 +954,13 @@ public static class CafeSceneBuilder
     // ------------------------------------------------------------------ customers
 
     // Hip height of the placeholder customer; seats drop the body by (hip - seat top).
-    const float NpcHipY = 0.62f;
+    internal const float NpcHipY = 0.62f;
 
-    static readonly string[] Outfits = { "Counter", "Accent", "Taro", "Strawberry", "Matcha", "Vanilla", "WallMint" };
+    internal static readonly string[] Outfits = { "Counter", "Accent", "Taro", "Strawberry", "Matcha", "Vanilla", "WallMint" };
 
     /// Placeholder chibi customer: big low-poly head, oversized top, long thin legs.
     /// Swap the prefab's meshes for real models later; the Customer component stays.
-    static void MakeCustomerPrefab()
+    internal static void MakeCustomerPrefab()
     {
         Directory.CreateDirectory(PrefabDir);
         var go = new GameObject("Customer");
@@ -1131,7 +1164,7 @@ public static class CafeSceneBuilder
         return m;
     }
 
-    static ParticleSystem MakeSteam(string name, Transform parent, Vector3 pos, float rate)
+    internal static ParticleSystem MakeSteam(string name, Transform parent, Vector3 pos, float rate)
     {
         var go = new GameObject(name, typeof(ParticleSystem));
         go.transform.SetParent(parent, false);
@@ -1177,7 +1210,7 @@ public static class CafeSceneBuilder
         return ps;
     }
 
-    static void BuildAtmosphere(Transform root)
+    internal static void BuildAtmosphere(Transform root)
     {
         // Dust drifting in the window light. Cheap, and it does most of the
         // atmospheric work in a scene like this.
@@ -1219,7 +1252,7 @@ public static class CafeSceneBuilder
 
     // ------------------------------------------------------------------ lighting
 
-    static void BuildLighting(Transform root)
+    internal static void BuildLighting(Transform root)
     {
         var sun = new GameObject("Sun_Directional");
         sun.transform.SetParent(root, false);

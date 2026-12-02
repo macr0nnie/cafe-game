@@ -20,6 +20,21 @@ public static class CafeEvents
     /// A menu screen opened (true) or the player went back to the cafe (false).
     public static event Action<bool> MenuToggled;
 
+    /// The player sat down at the shop computer; the menus show its screen.
+    public static event Action ComputerOpened;
+
+    /// The player started or finished using something (station, dispenser, door...).
+    /// Visual-only listeners such as prop animations hook in here.
+    public static event Action<IInteractable> InteractionStarted;
+    public static event Action<IInteractable> InteractionEnded;
+
+    /// A cup was set down on a surface or picked back up.
+    public static event Action CupMoved;
+    public static void RaiseCupMoved()                           { if (CupMoved != null) CupMoved(); }
+
+    public static void RaiseInteractionStarted(IInteractable i)  { if (InteractionStarted != null) InteractionStarted(i); }
+    public static void RaiseInteractionEnded(IInteractable i)    { if (InteractionEnded != null) InteractionEnded(i); }
+
     public static void RaiseOrderPlaced(OrderTicket t)           { if (OrderPlaced != null) OrderPlaced(t); RaiseOrdersChanged(); }
     public static void RaiseOrderServed(Recipe r, int stars, int tips) { if (OrderServed != null) OrderServed(r, stars, tips); RaiseOrdersChanged(); }
     public static void RaiseDrinkHandedOff(OrderTicket t, DrinkRating r, CupContents cup) { if (DrinkHandedOff != null) DrinkHandedOff(t, r, cup); }
@@ -27,4 +42,5 @@ public static class CafeEvents
     public static void RaiseDayStarted()                         { if (DayStarted != null) DayStarted(); }
     public static void RaiseDayEnded()                           { if (DayEnded != null) DayEnded(); }
     public static void RaiseMenuToggled(bool open)               { if (MenuToggled != null) MenuToggled(open); }
+    public static void RaiseComputerOpened()                     { if (ComputerOpened != null) ComputerOpened(); }
 }
