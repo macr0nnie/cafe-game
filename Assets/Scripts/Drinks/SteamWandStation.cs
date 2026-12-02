@@ -71,11 +71,12 @@ public class SteamWandStation : StationBase
             cup.CancelPour();   // what actually goes in depends on when you let go
             bool added = true;
             var band = Band;
+            string result = null;
             if (t01 >= band.y)
             {
                 if (cup.CanAdd(Ingredient.Foam)) cup.Add(Ingredient.Foam);
                 else added = false;
-                CafeMessage.Show("Over-steamed - stiff, bubbly foam", 2.6f);
+                result = "Over-steamed - stiff, bubbly foam";
             }
             else if (t01 >= band.x)
             {
@@ -83,17 +84,23 @@ public class SteamWandStation : StationBase
                 if (cup.CanAdd(Ingredient.SteamedMilk)) cup.Add(Ingredient.SteamedMilk);
                 else if (cup.CanAdd(Ingredient.Foam)) cup.Add(Ingredient.Foam);
                 else added = false;
-                CafeMessage.Show("Silky microfoam - perfect", 2.6f);
+                result = "Silky microfoam - perfect";
             }
             else if (t01 > 0.12f)
             {
                 if (cup.CanAdd(Ingredient.Milk)) cup.Add(Ingredient.Milk);
                 else added = false;
-                CafeMessage.Show("Pulled off early - barely warm milk", 2.6f);
+                result = "Pulled off early - barely warm milk";
             }
             else added = false;
 
-            if (added) cup.RecordQuality(BandQuality(t01, band));
+            // Only judge a release that actually changed the cup.
+            if (added)
+            {
+                CafeMessage.Show(result, 2.6f);
+                cup.RecordQuality(BandQuality(t01, band));
+            }
+            else if (result != null) CafeMessage.Show("Nothing went in - this milk is already done", 2.6f);
         }
         base.End(hands, t01);
     }
