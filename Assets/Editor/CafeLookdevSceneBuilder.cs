@@ -75,6 +75,8 @@ public static class CafeLookdevSceneBuilder
 
         CheckAxes(data);
         ShowRenderTiers();
+        HideTemplates(cafe);
+        RaisePendants();
         ApplyMaterials(cafe);
         AddColliders(cafe);
 
@@ -162,6 +164,34 @@ public static class CafeLookdevSceneBuilder
                 var r = t.GetComponent<Renderer>();
                 if (r != null) r.enabled = false;
             }
+        }
+    }
+
+    /// The drink-kit source meshes (DK_*, the drinks use DK_*_inst copies) and a stray
+    /// Cylinder sit at the Blender origin, on the floor where the first queued customer stands.
+    static void HideTemplates(GameObject cafe)
+    {
+        foreach (Transform t in cafe.transform)
+            if (t.name.StartsWith("DK_") || t.name == "Cylinder")
+                t.gameObject.SetActive(false);
+    }
+
+    /// Front-counter pendants hang just above the barista's 1.63 m eye line and cover the
+    /// queue; lift them so the bulb clears it. Absolute height, so a fixed export is left alone.
+    const float PendantBulbBottom = 2.05f;
+
+    static void RaisePendants()
+    {
+        foreach (var n in new[] { "Pendant_Enamel_1", "Pendant_Enamel_2" })
+        {
+            var shade = Find(n);
+            var bulb = Find(n + "_bulb");
+            var r = bulb != null ? bulb.GetComponent<Renderer>() : null;
+            if (shade == null || r == null) continue;
+            float lift = PendantBulbBottom - r.bounds.min.y;
+            if (lift <= 0f) continue;
+            shade.position += Vector3.up * lift;
+            bulb.position += Vector3.up * lift;
         }
     }
 
@@ -440,6 +470,7 @@ public static class CafeLookdevSceneBuilder
         var queue = New("TillQueue", c).gameObject.AddComponent<CustomerQueue>();
         var spots = new List<Transform>();
         var seats = New("Seats", c);
+        var solids = Solids();
 
         foreach (var p in data.points)
         {
@@ -454,11 +485,19 @@ public static class CafeLookdevSceneBuilder
                 t.position = new Vector3(t.position.x, 0f, t.position.z);
                 var seat = t.gameObject.AddComponent<Seat>();
                 // Chairs and stools are walked up to from behind; a sofa from in front.
-                seat.ApproachOffset = new Vector3(0f, 0f, p.kind == "sofa" ? 0.6f : -0.6f);
+                var preferred = new Vector3(0f, 0f, p.kind == "sofa" ? 0.6f : -0.6f);
+                // Chairs against a wall or a sofa behind a coffee table get a side approach.
+                var clear = LookdevWalkCheck.ClearApproach(t.position, t.rotation, preferred, solids);
+                if (!clear.HasValue) Debug.LogWarning("Lookdev: no clear spot to walk up to " + p.name);
+                else if (clear.Value != preferred) Debug.Log("Lookdev: " + p.name + " approached from the side " + clear.Value);
+                seat.ApproachOffset = clear ?? preferred;
                 seat.SitDrop = CafeSceneBuilder.NpcHipY - seatTop;
             }
         }
         spots.Sort((a, b) => string.CompareOrdinal(a.name, b.name));
+        foreach (var t in new List<Transform>(spots) { door, pickup })
+            if (t != null && !LookdevWalkCheck.IsClear(t.position, solids))
+                Debug.LogWarning("Lookdev: something solid stands on customer spot " + t.name + "; move it in Blender and re-export.");
         queue.Spots = spots.ToArray();
 
         var serve = Find("Pickup_Shelf");
@@ -482,6 +521,19 @@ public static class CafeLookdevSceneBuilder
         sp.MaxInside = seats.childCount + queue.Spots.Length;
         if (door == null || pickup == null || spots.Count == 0)
             Debug.LogError("Lookdev: customer points missing from the export (DOOR_SPAWN, PICKUP_01, QUEUE_xx).");
+    }
+
+    /// Bounds of everything customers collide with (the meshes AddColliders gave a collider).
+    static List<Bounds> Solids()
+    {
+        var list = new List<Bounds>();
+        foreach (var mc in Object.FindObjectsByType<MeshCollider>(FindObjectsSortMode.None))
+        {
+            var r = mc.GetComponent<Renderer>();
+            if (mc.isTrigger || r == null || !mc.gameObject.activeInHierarchy) continue;
+            list.Add(r.bounds);
+        }
+        return list;
     }
 
     static Transform Point(LookdevPoint p, Transform parent)
