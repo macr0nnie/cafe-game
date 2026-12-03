@@ -33,7 +33,7 @@ public class OrderTicket : MonoBehaviour
         var tm = GetComponentInChildren<TextMesh>();
         if (tm == null || r == null) return;
         var lines = new List<string> { r.Name };
-        foreach (var step in r.Steps) lines.Add("- " + Ingredients.Label(step));
+        foreach (var l in Ingredients.TicketLines(r.Steps)) lines.Add("- " + l);
         tm.text = string.Join("\n", lines.ToArray());
 
         int longest = 0;

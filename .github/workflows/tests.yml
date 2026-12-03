@@ -6,7 +6,28 @@ on:
   pull_request:
 
 jobs:
+  # Secrets can't be read in a job's `if`, so this job checks for the licence and the
+  # test job only runs when it is set. Without it the tests show as skipped, not failed:
+  # run them locally in Unity's Test Runner instead (see TESTING.md).
+  licence:
+    runs-on: ubuntu-latest
+    outputs:
+      present: ${{ steps.check.outputs.present }}
+    steps:
+      - id: check
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+        run: |
+          if [ -n "$UNITY_LICENSE" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::No UNITY_LICENSE secret, so EditMode tests are skipped here. Run them in Unity's Test Runner."
+          fi
+
   editmode:
+    needs: licence
+    if: needs.licence.outputs.present == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

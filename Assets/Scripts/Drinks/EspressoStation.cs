@@ -53,13 +53,17 @@ public class EspressoStation : StationBase
         {
             var band = Band;
             hands.Cup.CommitPour();
-            hands.Cup.RecordQuality(BandQuality(t01, band));
             HasGrounds = false;
             if (GroundsVisual != null) GroundsVisual.gameObject.SetActive(false);
 
-            if (t01 < band.x)       CafeMessage.Show("Short pull - a touch sour", 2.6f);
-            else if (t01 <= band.y) CafeMessage.Show("Golden crema - perfect shot", 2.6f);
-            else                    CafeMessage.Show("Long pull - a little bitter", 2.6f);
+            // A short pull shows pale and thin in the glass, a long one dark; a good one keeps its colour.
+            int lean = t01 < band.x ? -1 : t01 > band.y ? 1 : 0;
+            string note = lean < 0 ? "short pull, a touch sour" : lean > 0 ? "long pull, a little bitter" : "golden crema";
+            hands.Cup.RecordStep("Shot", BandQuality(t01, band), note, lean);
+
+            if (lean < 0)       CafeMessage.Show("Short pull - a touch sour", 2.6f);
+            else if (lean == 0) CafeMessage.Show("Golden crema - perfect shot", 2.6f);
+            else                CafeMessage.Show("Long pull - a little bitter", 2.6f);
         }
         else if (t01 < MinPull)
         {
